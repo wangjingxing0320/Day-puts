@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-11-07T00:38:12.138105+00:00",
+  "updated_at": "2026-11-08T00:42:18.743509+00:00",
   "papers": [
     {
       "paper_id": "arxiv-2611.03360",
@@ -2016,6 +2016,15 @@
     }
   ],
   "issues": [
+    {
+      "issue_date": "2026-11-08",
+      "status": "empty",
+      "paper_ids": [],
+      "daily_summary": {
+        "title": "多模态科研日报",
+        "trends": []
+      }
+    },
     {
       "issue_date": "2026-11-07",
       "status": "published",
