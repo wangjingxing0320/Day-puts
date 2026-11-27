@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-11-26T06:38:44.904776+00:00",
+  "updated_at": "2026-11-27T06:29:05.944408+00:00",
   "papers": [
     {
       "paper_id": "arxiv-2611.03360",
@@ -2013,9 +2013,771 @@
       "display": {
         "teaser": "【经典回顾 · BLIP】提出多模态编码器-解码器混合模型（MED）与Captioning-and-Filtering（CapFilt）数据引导方法，用合成字幕加过滤来净化含噪网络图文对，从而统一支持理解与生成任务。"
       }
+    },
+    {
+      "paper_id": "arxiv-2611.34545",
+      "metadata": {
+        "title_en": "Recalling the Past to Answer the Present: Context-Aware Multi-Evidence Reasoning for Streaming Video Question Answering",
+        "title_zh": "以过往回忆回应此刻提问：面向流式视频问答的上下文感知多证据推理",
+        "authors": [
+          "Cui Yakun",
+          "Tiantian Geng",
+          "Huixiang Kong",
+          "Xingqun Qi",
+          "Sirui Han",
+          "Yike Guo"
+        ],
+        "first_public_date": "2026-11-25",
+        "paper_url": "https://arxiv.org/abs/2611.34545",
+        "doi": "",
+        "publication_status": "preprint"
+      },
+      "classification": {
+        "primary_module": "feature_representation",
+        "modalities": [
+          "视频",
+          "文本"
+        ],
+        "keywords": [
+          "流式视频问答",
+          "多证据推理",
+          "KV缓存压缩",
+          "视觉记忆",
+          "基准数据集",
+          "证据利用级联",
+          "免训练"
+        ]
+      },
+      "analysis": {
+        "one_line_innovation": "提出流式视频问答基准StreamRecall与过程式评测框架Evidence Utilization Cascade，并提出免训练的因果视觉记忆机制EviStream，在固定KV预算下保留推理关键证据，每帧仅保留196个视觉token中的7个，将视觉KV写入减少85.7%。",
+        "research_problem": "现有视频问答基准多假设离线设定（完整视频可用），而现有流式基准只关注可从局部近期片段回答的问题，忽略了真实交互中问题往往在特定信息需求时刻提出、而相关证据可能早已出现在视频历史中的情形；同时长时流式推理中直接保留全部视觉token会导致KV缓存线性增长和长上下文退化。",
+        "traditional_approach": "离线VLM对整个视频均匀采样（如至多128帧）后作答；流式系统通过KV检索（如ReKV）、帧显著性/运动线索的视觉压缩、文本导向的KV驱逐、分段压缩、量化、分层token剪枝等方法在有界资源下控制记忆增长。",
+        "traditional_limitations": "离线设定可回看完整视频且证据选择可依赖问题，与真实流式场景不符；现有流式基准为单跳推理、缺乏细粒度时序证据标注；基于文本的KV驱逐忽略视频特有冗余，基于帧显著性/运动的压缩可能丢弃静态但推理关键的信息；局部或固定速率压缩可能丢弃未来查询所需证据且检索无法恢复；长上下文退化限制Transformer架构有效性。",
+        "method_overview": "StreamRecall基准包含462个视频（136小时）、4,983个问题、14,968条证据，覆盖1–11跳证据和8种图推理模式；Evidence Utilization Cascade将推理分解为Locate→Cite→Ground→Complete→Derive五个阶段进行诊断；EviStream作为免训练因果视觉记忆层，按Patch-ABD语义边界检测、锚点状态、高范数伪影过滤、Coverage–Novelty设施选址选择、冗余感知token合并五步，每帧在固定k=7预算下写入KV缓存。",
+        "architecture_steps": [
+          {
+            "module": "Patch-ABD因果语义边界检测",
+            "input": "当前帧N=196个归一化视觉token及前一帧token、过渡分数历史",
+            "operation": "在3×3邻域内做局部对齐余弦匹配计算逐token变化度，取Top⌈αN⌉（α=0.15）均值得到帧级过渡分数，做0.75/0.25因果平滑，与基于中位数+2.5×MAD的自适应阈值比较并结合最小段长与两帧间隔判定边界",
+            "output": "语义段边界决定与持久化边界状态"
+          },
+          {
+            "module": "锚点状态与候选过滤",
+            "input": "段首帧及每p=4帧刷新的锚点token、当前帧token范数",
+            "operation": "以最新锚点归一化token作为短期状态（不写入LLM KV缓存），并用中位数+λ×MAD（λ=5）阈值过滤最多8个高范数伪影token，保证至少k个有效候选",
+            "output": "候选token集合U_t与历史覆盖基线c⁰"
+          },
+          {
+            "module": "Coverage–Novelty设施选址选择",
+            "input": "候选集合U_t、历史覆盖c⁰、k=7预算",
+            "operation": "贪心最大化F(S)=Σ_i max(c⁰_i, max_{j∈S} cos(x_i,x_j))，每轮选边际覆盖增益最大者并更新覆盖度，直至|S|=k，选中token按原始空间顺序打包",
+            "output": "每帧k=7个保留token及其原生3D M-RoPE坐标"
+          },
+          {
+            "module": "冗余感知token合并",
+            "input": "未选中token与选中代表token",
+            "operation": "将每个未选中token分配给最相似代表（余弦≥ρ=0.8），以running-mean更新代表向量；低于阈值的token直接丢弃",
+            "output": "合并后的有界表示X̃_t"
+          },
+          {
+            "module": "流式KV更新与多轮状态管理",
+            "input": "X̃_t与持久KV缓存K_{t-1}",
+            "operation": "以Update更新视觉KV缓存；问题在视觉状态建立后临时追加、作答后移除，视觉KV与选择器状态保留；未来帧与已丢弃token不可恢复",
+            "output": "有界视觉KV缓存与下游推理输入"
+          }
+        ],
+        "technical_changes": [
+          {
+            "before": "基于视觉相似度或时间冗余度剪枝KV条目",
+            "change": "以历史锚点覆盖度联合帧内代表性与跨帧新颖性的统一目标选择token",
+            "rationale": "多证据推理中token重要性不仅取决于局部外观，还取决于是否保留未来证据链所需的独特实体、状态或关系；视觉上显著但无证据的帧可能被误保留",
+            "benefit": "消融显示移除Temporal Coverage导致最大精度下降3.25点"
+          },
+          {
+            "before": "局部或固定速率压缩，可能丢弃未来查询所需证据",
+            "change": "基于Patch-ABD自适应语义边界检测决定重置覆盖基线及锚点状态",
+            "rationale": "段边界处覆盖置零防止前一锚点抑制新上下文；API调用边界不被视为语义边界，保证分块处理一致性",
+            "benefit": "移除Patch-ABD精度下降1.50点"
+          },
+          {
+            "before": "硬选择直接丢弃未选中token",
+            "change": "冗余感知running-mean合并，余弦≥0.8的未选中token并入最近代表",
+            "rationale": "在不增加KV条目数的前提下保留簇级信息",
+            "benefit": "移除Running-Mean Merge精度下降1.50点；证据归因探针显示合并后保留召回9.05%高于Random-7的5.99%"
+          },
+          {
+            "before": "高范数register类token反复占用选择预算",
+            "change": "基于中位数+5×MAD阈值过滤至多8个高范数伪影token",
+            "rationale": "异常token会重复消耗固定选择预算",
+            "benefit": "移除Artifact Filter仅下降0.25点，属低敏感项"
+          },
+          {
+            "before": "以最终答案准确率评价多证据推理",
+            "change": "提出Locate→Cite→Ground→Complete→Derive五阶段级联及CTP、FEP、EPR元指标",
+            "rationale": "答案准确率混淆真实多证据推理与侥幸猜测、推理捷径和幻觉证据",
+            "benefit": "可定位模型是失败于证据检索、接地、推理链构建还是最终答案生成"
+          }
+        ],
+        "experiments": [
+          {
+            "dataset": "StreamRecall（EPIC-KITCHENS-100、Assembly101、Ego4D验证集）",
+            "metric": "总体准确率Acc(%)",
+            "baseline": "OASIS（最强流式基线）",
+            "baseline_value": "38.1",
+            "proposed_value": "43.5",
+            "conclusion": "EviStream在流式方法中总体最优，领先最强流式基线OASIS 5.4个百分点"
+          },
+          {
+            "dataset": "StreamRecall",
+            "metric": "总体准确率Acc(%)（同骨干对比）",
+            "baseline": "离线Qwen3-VL-8B",
+            "baseline_value": "40.2",
+            "proposed_value": "43.5",
+            "conclusion": "EviStream较同骨干离线模型提升3.3个百分点"
+          },
+          {
+            "dataset": "StreamRecall",
+            "metric": "峰值显存Mem(GiB)、TTFT(s)、KV压缩率(×)",
+            "baseline": "ReKV",
+            "baseline_value": "29.76 GiB, 0.235 s, 1.95×",
+            "proposed_value": "16.99 GiB, 0.054 s, 22.13×",
+            "conclusion": "在流式方法中取得最低峰值显存与TTFT，物理KV缓存压缩22.13×"
+          },
+          {
+            "dataset": "StreamRecall（8种图推理模式）",
+            "metric": "过程链PC(%)",
+            "baseline": "最强流式基线",
+            "baseline_value": "37.2（OASIS）",
+            "proposed_value": "43.7",
+            "conclusion": "在8种模式中5项排名第一，Process Chain增益最大（超6.5点）"
+          },
+          {
+            "dataset": "StreamRecall（8种图推理模式）",
+            "metric": "轨迹跟踪TJ(%)",
+            "baseline": "最强流式基线",
+            "baseline_value": "43.2（OASIS）",
+            "proposed_value": "48.4",
+            "conclusion": "轨迹跟踪超最强基线5.2点，体现对跨远距离因果相关证据的保留"
+          },
+          {
+            "dataset": "StreamRecall",
+            "metric": "证据召回ER",
+            "baseline": "流式方法",
+            "baseline_value": "流式方法中较低（如ReKV 70.8、MuKV 63.6、OASIS 69.3）",
+            "proposed_value": "72.75",
+            "conclusion": "流式方法中ER最高，多跳证据覆盖更强；CC 55.62、AF 88.74表明证据支撑较完整且忠实的推理链"
+          },
+          {
+            "dataset": "StreamRecall（400题子集消融）",
+            "metric": "总体准确率(%)",
+            "baseline": "EviStream完整模型",
+            "baseline_value": "43.52",
+            "proposed_value": "w/o Temporal Coverage 40.27；w/o Patch-ABD 42.02；w/o CovNov Selector 41.77；w/o Running-Mean Merge 42.02；w/o Artifact Filter 43.27",
+            "conclusion": "Temporal Coverage贡献最大（−3.25），选择器与合并次之（各−1.75），伪影过滤影响最小（−0.25）"
+          },
+          {
+            "dataset": "StreamRecall（骨干泛化）",
+            "metric": "总体准确率(%)与Mem(GiB)/TTFT(s)",
+            "baseline": "LLaVA-OV-7B原生",
+            "baseline_value": "33.83%, 29.42 GiB, 2.2600 s",
+            "proposed_value": "38.61%, 19.33 GiB, 0.0849 s",
+            "conclusion": "LLaVA-OV-7B上提升4.78点，Qwen3-VL-8B上提升2.32点，跨骨干一致提升并降低显存与TTFT"
+          },
+          {
+            "dataset": "StreamRecall（选择策略对照，k=7）",
+            "metric": "总体准确率(%)",
+            "baseline": "Uniform-7",
+            "baseline_value": "38.25",
+            "proposed_value": "41.00（CovNov-7）",
+            "conclusion": "Coverage–Novelty超Random-7 1.75点、Uniform-7 2.75点，说明仅空间覆盖在极端预算下不足"
+          },
+          {
+            "dataset": "StreamRecall（证据归因探针，33个开放式问题）",
+            "metric": "合并后证据保留召回(%)",
+            "baseline": "Random-7",
+            "baseline_value": "5.99",
+            "proposed_value": "9.05（CovNov）",
+            "conclusion": "CovNov保留召回高3.06点（95% CI [0.79,5.60]），且Layer-27注意力变化更大，说明选了更有效的代表接收者"
+          },
+          {
+            "dataset": "StreamRecall（帧率敏感性，400题子集）",
+            "metric": "总体准确率(%)",
+            "baseline": "1.0 fps",
+            "baseline_value": "41.00",
+            "proposed_value": "1.2 fps 41.20",
+            "conclusion": "提升仅0.20点，故默认保持1 fps；极稀疏采样性能最低（0.1 fps为35.13）"
+          }
+        ],
+        "limitations": [
+          {
+            "description": "状态链（SC）与时间推理（TR）对所有模型仍具挑战性，EviStream在这两种模式上并非最优（SC 33.9、TR 34.3，低于部分基线）",
+            "basis": "表2中EviStream SC=33.9、TR=34.3，原文称\"State Chain and Temporal Reasoning remain challenging across models\"；表中SC最高为Qwen3-VL-235B的44.2，TR最高同为46.3"
+          },
+          {
+            "description": "与最大离线VLM仍有明显差距",
+            "basis": "\"Qwen3-VL-235B remains the strongest offline model at 52.1%, leaving an 8.6-point gap between EviStream and the largest offline VLM\""
+          },
+          {
+            "description": "不减少视觉编码器计算，因为选择前仍需产出全部N个token；选择器每帧需要O(N²d+kN²)运算和O(N²)临时内存",
+            "basis": "\"It does not reduce visual-encoder computation because all N tokens are produced before selection\""
+          },
+          {
+            "description": "被丢弃的视觉token不可重建，证据一旦在压缩中丢失将无法被后续查询找回",
+            "basis": "\"evicted memory cannot be recovered\"与\"discarded visual tokens are not reconstructed\""
+          },
+          {
+            "description": "k=7的极端预算与最高精度设置k=56相比有精度代价",
+            "basis": "\"the highest subset accuracy is obtained with k=56... remaining within 1.75 percentage points of the highest-accuracy setting\""
+          },
+          {
+            "description": "答案忠实度AF低于离线大模型，且低于绝大多数离线模型",
+            "basis": "表2中EviStream AF=88.74，离线模型为94.3–97.2，流式中ReKV为83.2、OASIS为91.0"
+          },
+          {
+            "description": "数据构建依赖VLM/LLM生成并经人工校验，源数据与模型辅助流程的偏差可能残留；基准部分数据子集为400题且数值仅可在受控实验内比较",
+            "basis": "\"biases in the source datasets and model-assisted construction process may remain\"；\"The reported values are raw subset accuracies and should be compared only within each controlled experiment\""
+          }
+        ],
+        "ship_transfer": {
+          "relevance": "推测性：该工作面向流式视频中的长时记忆与多证据推理，其核心机制（因果语义边界检测、固定KV预算下的覆盖–新颖选择、锚点状态维护、免训练集成）可与船舶场景中的流式传感视频理解任务类比，例如机舱/甲板操作监控、设备状态追踪与操作流程核验；但论文未涉及任何船舶数据或海上环境，此迁移完全为推测。",
+          "adaptations": "推测性适配建议：将Patch-ABD的局部对齐邻域与阈值按海况起伏、相机抖动与光照变化重标定；把锚点覆盖度与船舶场景特有的目标（设备、管阀、工具、人员位置）词汇约束结合；推理证据跨度与查询触发需按船舶操作日志（如演练、检修步骤）重新定义触发点；标注需引入海事领域专家审核并遵循相关数据合规要求。",
+          "research_hypotheses": "推测性假设：(1) 在船舶流式监控视频中，覆盖–新颖选择相比均匀/随机选择能提升长时设备状态回溯类问题的证据召回；(2) 语义边界检测对操作阶段切换（如由准备进入装配）的定位有助于多阶段流程核验；(3) 固定KV预算带来的精度损失在高动态海况下可能大于其在地面桌面场景的表现，需专门测量。以上均为待验证假设。"
+        },
+        "open_questions": [
+          "如何在不增加KV条目的前提下更有效地保留静态但推理关键的状态信息，以改善状态链与时间推理？",
+          "能否减少视觉编码器的全量token计算，而非仅在投影后选择？",
+          "被丢弃token不可恢复的约束下，如何设计可回溯或可重建的压缩机制？",
+          "如何缩小与大规模离线VLM之间约8.6点的差距？",
+          "多视角源数据（Assembly101含第三人称视角）对图推理模式的影响，以及单/第三人称视角差异如何影响证据保留？"
+        ]
+      },
+      "evidence": [
+        {
+          "quote": "It contains 4,983 questions over 462 videos, with context-aligned query times and fine-grained temporal evidence annotations.",
+          "locator": "Abstract",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "With only 7 out of 196 visual tokens retained per frame, EviStream reduces visual KV writes by 85.7% while achieving state-of-the-art performance on Multi evidence streaming VQA.",
+          "locator": "Introduction",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The benchmark covers 1–11 evidence hops across 24 scenario-grounded task categories organized into 8 graph-based reasoning patterns.",
+          "locator": "Contributions (Introduction)",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Each query is paired with a context-aligned query time, grounded answer, and complete temporal evidence annotations, resulting in 14,968 evidence items.",
+          "locator": "Contributions (Introduction)",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "We propose the Evidence Utilization Cascade, which evaluates five dependent reasoning stages: Locate → \\rightarrow Cite → \\rightarrow Ground → \\rightarrow Complete → \\rightarrow Derive .",
+          "locator": "Contributions (Introduction)",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The default configuration uses k = 7 k=7 , p = 4 p=4 , α = 15 % \\alpha=15\\% , λ = 5 \\lambda=5 , and ρ = 0.8 \\rho=0.8 .",
+          "locator": "EviStream: Evidence-Preserving Causal Visual Memory",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "First, Patch-ABD detects semantic transitions from locally aligned token changes and maintains segment boundaries across streaming calls.",
+          "locator": "Method Overview",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The objective jointly rewards within-frame representativeness and cross-frame novelty: selected tokens summarize the current frame while emphasizing content not covered by the anchor.",
+          "locator": "Unified Selection Objective",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "EviStream changes neither the visual encoder nor the language model parameters.",
+          "locator": "Training-free integration",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Table 2 shows that EviStream, built on Qwen3-VL-8B, achieves the highest overall accuracy among streaming methods at 43.5 % 43.5\\% , outperforming the strongest streaming baseline, OASIS, by 5.4 5.4 percentage points.",
+          "locator": "Main Results, Overall Performance",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Compared with the offline Qwen3-VL-8B using the same backbone, EviStream improves accuracy by 3.3 3.3 points.",
+          "locator": "Main Results, Overall Performance",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "It achieves the highest ER among streaming methods ( 72.75 72.75 ), indicating stronger coverage of multi-hop evidence, while remaining competitive in citation correctness and role assignment.",
+          "locator": "Main Results, Process-Oriented Evaluation",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Its CC of 55.62 55.62 and AF of 88.74 88.74 further show that the retained evidence supports largely complete and faithful reasoning chains.",
+          "locator": "Main Results, Process-Oriented Evaluation",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Removing Temporal Coverage causes the largest accuracy drop ( 3.25 3.25 points), confirming the importance of context-aware evidence retention.",
+          "locator": "Main Results, Robustness and Backbone Generalization",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "EviStream improves accuracy by 4.78 4.78 points on LLaVA-OV-7B and 2.32 2.32 points on Qwen3-VL-8B while consistently reducing peak memory and TTFT.",
+          "locator": "Main Results, Robustness and Backbone Generalization",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The largest gains occur in Process Chain and Trajectory Tracking, exceeding the strongest baselines by 6.5 6.5 and 5.2 5.2 percentage points, respectively",
+          "locator": "Main Results, Graph-Reasoning Performance",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Nevertheless, State Chain and Temporal Reasoning remain challenging across models.",
+          "locator": "Main Results, Graph-Reasoning Performance",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Qwen3-VL-235B remains the strongest offline model at 52.1 % 52.1\\% , leaving an 8.6 8.6 -point gap between EviStream and the largest offline VLM.",
+          "locator": "Appendix C, Task-Level Performance",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "It does not reduce visual-encoder computation because all N N tokens are produced before selection.",
+          "locator": "Appendix B, Memory and Computation",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "(iii) evicted memory cannot be recovered.",
+          "locator": "Design Principles, Streaming-Native Protocol",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Future frames are never used, and discarded visual tokens are not reconstructed.",
+          "locator": "Appendix B, Multi-Round State Management",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Table 7 shows that the highest subset accuracy is obtained with k = 56 k=56 , but this setting writes eight times as many patches as k = 7 k=7 .",
+          "locator": "Appendix D, Visual-KV Budget",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Coverage–Novelty exceeds Random and Uniform selection by 1.75 and 2.75 percentage points, respectively.",
+          "locator": "Appendix D, Selection Strategy",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Retained evidence recall exceeds Random-7 by 3.06 3.06 points (95% CI: [ 0.79 , 5.60 ] [0.79,5.60] ) and Uniform-7 by 4.31 4.31 points (95% CI: [ 1.47 , 6.98 ] [1.47,6.98] ).",
+          "locator": "Appendix C, Evidence Attribution Probe, Results",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "We therefore retain 1 fps as the default, since increasing the rate to 1.2 fps improves overall accuracy by only 0.20 percentage points.",
+          "locator": "Appendix D, Frame-Rate Sensitivity",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "biases in the source datasets and model-assisted construction process may remain",
+          "locator": "Appendix F, Ethical Considerations",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The reported values are raw subset accuracies and should be compared only within each controlled experiment",
+          "locator": "Appendix D, Scope and Protocol",
+          "url": "https://arxiv.org/html/2611.34545",
+          "source_type": "arxiv_full_text"
+        }
+      ],
+      "review": {
+        "review_status": "approved",
+        "reviewed_at": "2026-11-27",
+        "method": "separate AI context; exact evidence validation",
+        "model": "deepseek-flash"
+      },
+      "display": {
+        "teaser": "提出流式视频问答基准StreamRecall与过程式评测框架Evidence Utilization Cascade，并提出免训练的因果视觉记忆机制EviStream，在固定KV预算下保留推理关键证据，每帧仅保留196个视觉token中的7个，将视觉KV写入减少85.7%。"
+      }
+    },
+    {
+      "paper_id": "arxiv-2611.34657",
+      "metadata": {
+        "title_en": "Counting Beyond Frames: Codec Motion Tells Frozen Diffusion VLMs How Many",
+        "title_zh": "超越帧计数：编解码运动告诉冻结的扩散视觉语言模型有多少",
+        "authors": [
+          "Zhuoqin Li",
+          "Jiayu Ding",
+          "Ge Li"
+        ],
+        "first_public_date": "2026-11-25",
+        "paper_url": "https://arxiv.org/abs/2611.34657",
+        "doi": "",
+        "publication_status": "preprint"
+      },
+      "classification": {
+        "primary_module": "reasoning_decision",
+        "modalities": [
+          "video",
+          "text"
+        ],
+        "keywords": [
+          "codec motion",
+          "motion vectors",
+          "diffusion VLM",
+          "counting",
+          "training-free",
+          "count potential",
+          "denoising",
+          "angular evidence"
+        ]
+      },
+      "analysis": {
+        "one_line_innovation": "首次把视频编解码器记录的运动矢量当作计数的直接证据：把每个候选计数视为可检验的缠绕假设，在冻结扩散VLM去噪过程中通过结构化计数消息重加权答案token概率。",
+        "research_problem": "视频中动作重复次数难以计数：VLM只采样少量帧，而每次重复是帧间运动，快速重复会被相邻帧跳过；自回归模型先确定首位数字，无法接收完整数字的证据。",
+        "traditional_approach": "专用重复计数器（RepNet、TransRAC、ESCounts、CountLLM）依赖训练和时序自相似/相关；基于编解码的视频模型（Video-LaVIT、CoPE-VideoLM、EMA、OneVision-Encoder）只用运动矢量塑造视觉输入，使运动只通过学到的视觉特征间接影响计数。",
+        "traditional_limitations": "专用计数器需针对重复动作训练且不判断计什么；编解码模型将运动仅作为输入特征，未把运动作为计数的直接证据；自回归解码先提交首位数字，完整数字证据无法到达决策；采样帧间运动信息丢失。",
+        "method_overview": "CoDiCount无训练框架：先从H.264/MPEG4运动矢量构造参考归一化、中值补偿的4×4格点速度场，用累积运动定义运动进度坐标；对每个候选整数n，按±2πn·s解缠方向相位，用半圆Beta边缘化角度统计计算计数势ℓ(n)；再把选项字母或DFA合法整数编辑映射到计数，在冻结dVLM每一步去噪中对正/负视觉分支的logits施加局部KL约束的重加权，经对比解码、软token反馈进入下一步。",
+        "architecture_steps": [
+          {
+            "module": "运动场构造",
+            "input": "编解码器有符号位移、原生时间戳、参考时间戳、图像尺寸、支撑掩码",
+            "operation": "按v=d/(4(r-p)τ)⊘(W,H)转为图像归一化速度；平均重复测量；对每个当前/参考对减去分量中值补偿全局平移；用ρ(v)=Σv|v|/Σ|v|聚合到4×4格点；保留缺失掩码",
+            "output": "每格点每时刻二维速度v_ci与显式支撑掩码"
+          },
+          {
+            "module": "运动进度坐标",
+            "input": "格点速度、时间区间、问题时间域",
+            "operation": "由中点和Δ_i、a_ci=‖v_ci‖计算累积运动s_ci∈[0,1]；暂停不增加进度，缺失不增加质量",
+            "output": "以累积运动而非墙钟时间为坐标的进度s_c"
+          },
+          {
+            "module": "角向计数证据",
+            "input": "方向θ_ci=atan2、候选计数n、进度s_c",
+            "operation": "构造残差相位φ_c^σ(n)=θ_c−σ2πn s_c；用两半圆密度对原点μ和半圆质量η（Beta(1/2,1/2)先验）精确积分得I(φ)；ℓ_c(n)=log[(I(φ+1)+I(φ−1))/(2I(θ))]；按常数+线性时间回归残差判定活跃轴，加权平均得ℓ(n)，ℓ(0)=0",
+            "output": "共享计数势ℓ(n)"
+          },
+          {
+            "module": "结构化计数消息",
+            "input": "原始token概率P_J、当前草稿、DFA合法编辑域S_J、计数映射n_J",
+            "operation": "在支持集上Q_J∝P_J exp ℓ(n_J)，保持总质量M_J与支持外概率不变；取边缘q_j并令z'=z+log(q_j/p_j)；整数答案时首位未定数字与EOS位置联合成对块，按实际tokenizer语法枚举合法编辑",
+            "output": "计数条件化后的各位置logits"
+          },
+          {
+            "module": "去噪整合",
+            "input": "正/负视觉条件特征、计数条件logits、去噪步k",
+            "operation": "正条件合并基础帧与按编解码运动幅度选取的补充patch；负条件用固定运动门g_τr衰减时序变化；两分支各自施加同一势后做对比解码(1+α)z'+−αz'−；经top-3软token球面插值反馈未决位置",
+            "output": "提交token与下一步去噪输入"
+          }
+        ],
+        "technical_changes": [
+          {
+            "before": "编解码运动矢量仅作为视觉输入特征（运动token、GOP聚合、显著性选patch）",
+            "change": "把运动转为整数索引的计数势ℓ(n)，直接作用于答案logits",
+            "rationale": "候选计数是对运动的可检验假设，解缠周期衡量方向组织程度",
+            "benefit": "运动证据绕过学习视觉特征直达计数决策"
+          },
+          {
+            "before": "以经过时间参数化周期相位",
+            "change": "用累积观测运动s_ci∈[0,1]作为运动进度时钟",
+            "rationale": "不同速度的重复在等时下相位增量不等；暂停和缺失不应推进时钟",
+            "benefit": "按运动而非时长对齐计数假设，适应变速与停顿"
+          },
+          {
+            "before": "固定角浓度或固定原点方向统计",
+            "change": "对原点μ均匀、半圆质量η用Beta(a0,a0)先验边缘化，精确有限和积分",
+            "rationale": "起始方向任意，固定浓度会强加运动特定尺度",
+            "benefit": "无偏好原点的组织度统计，同时覆盖往复与圆周运动"
+          },
+          {
+            "before": "自回归解码先提交首位数字",
+            "change": "在扩散去噪每步对未决token施加计数消息，整数首位数字与终止位置联合成对编辑",
+            "rationale": "完整数字在答案形成中保持开放，证据可参与数字决策",
+            "benefit": "多位大整数计数可达；消融显示仅在最后一步注入或限制单token编辑显著下降"
+          },
+          {
+            "before": "仅依赖采样RGB帧",
+            "change": "按编解码运动幅度在原生时刻选取至多512补充patch，并用运动门构造负条件",
+            "rationale": "帧间运动包含采样帧不含的信息",
+            "benefit": "正负对比在相同token布局下强化运动相关时序变化"
+          }
+        ],
+        "experiments": [
+          {
+            "dataset": "MotionBench Repetition Count",
+            "metric": "准确率(%)",
+            "baseline": "Dream-VL官方解码器",
+            "baseline_value": 23.0,
+            "proposed_value": 57.5,
+            "conclusion": "7B扩散模型超越GPT-5.1(56.7)与Gemini-2.5-Pro(57.0)；LaViDa由23.2升至55.2"
+          },
+          {
+            "dataset": "TOMATO Action Count",
+            "metric": "准确率(%)",
+            "baseline": "Dream-VL官方解码器",
+            "baseline_value": 31.5,
+            "proposed_value": 43.2,
+            "conclusion": "超越GPT-4o(36.0)、Gemini-1.5-Pro(36.3)、LLaVA-Video-72B(34.6)；LaViDa由17.8升至30.5"
+          },
+          {
+            "dataset": "SVCBench整体",
+            "metric": "官方GPA×100",
+            "baseline": "Dream-VL官方解码器",
+            "baseline_value": 26.4,
+            "proposed_value": 29.1,
+            "conclusion": "匹配GPT-5.4(29.1)，超过Kimi-K2.5(26.4)、Qwen3-VL-30B(27.0)；LaViDa由15.1升至22.8"
+          },
+          {
+            "dataset": "SVCBench周期活动",
+            "metric": "GPA×100",
+            "baseline": "Dream-VL官方解码器",
+            "baseline_value": 0.0,
+            "proposed_value": 66.1,
+            "conclusion": "远超GPT-5.4(3.2)与最强评测模型LiveStar(11.1)；LaViDa由0.0升至26.6"
+          },
+          {
+            "dataset": "MotionBench消融(无计数消息)",
+            "metric": "准确率(%)",
+            "baseline": "完整CoDiCount 57.5",
+            "baseline_value": 57.5,
+            "proposed_value": 26.0,
+            "conclusion": "计数证据驱动增益；SVCBench GPA由29.1降至24.1"
+          },
+          {
+            "dataset": "SVCBench消融(时间打乱运动)",
+            "metric": "GPA/MoC×100",
+            "baseline": "完整CoDiCount GPA29.1/MoC68.9",
+            "baseline_value": 29.1,
+            "proposed_value": 24.2,
+            "conclusion": "证据在运动的时间组织而非方向分布；MoC降至58.8"
+          },
+          {
+            "dataset": "SVCBench消融(仅最后一步注入)",
+            "metric": "GPA×100",
+            "baseline": "完整CoDiCount 29.1",
+            "baseline_value": 29.1,
+            "proposed_value": 25.8,
+            "conclusion": "证据须在答案仍开放时进入迭代去噪"
+          },
+          {
+            "dataset": "SVCBench消融(仅单token编辑)",
+            "metric": "GPA×100",
+            "baseline": "完整CoDiCount 29.1(周期活动66.1)",
+            "baseline_value": 29.1,
+            "proposed_value": 26.2,
+            "conclusion": "多位整数需跨多token联合编辑；周期活动降至16.7"
+          }
+        ],
+        "limitations": [
+          {
+            "description": "计数势只衡量运动方向的周期，计什么由问题和dVLM视觉解释决定，无法自行区分对象身份或事件分组",
+            "basis": "原文：\"The count potential measures cycles of motion direction, while the question and the dVLM’s visual interpretation decide what is counted.\""
+          },
+          {
+            "description": "依赖编解码运动矢量的可用性：帧内编码块无帧间预测，支撑掩码区分缺失与观测零运动，缺失区间只能产生中性势",
+            "basis": "原文：\"Inter-prediction vectors exist on supported coded blocks, while P/B pictures can also contain intra-coded blocks.\" 及 \"An interval without active components gives the neutral potential\""
+          },
+          {
+            "description": "SVCBench上为逐查询推理，无持久增量流式状态，前缀过滤需排除未来参考",
+            "basis": "原文：\"Inference runs per query, with no persistent incremental streaming state.\""
+          },
+          {
+            "description": "整体GPA增益有限（Dream-VL 26.4→29.1），主要增益集中于周期活动",
+            "basis": "表3显示整体仅+2.7，周期活动+66.1"
+          },
+          {
+            "description": "完整Dream-VL实例化含两项视觉分支和补充图像编码，增加系统复杂度与开销",
+            "basis": "原文：\"The two visual branches and supplementary image encoding are costs of the full Dream system\""
+          }
+        ],
+        "ship_transfer": {
+          "relevance": "船舶海上视频中反复出现的周期动作（螺旋桨转动、波浪起伏、人员巡检往返、舵机摆动、货物吊装循环）与周期计数问题同构；编解码运动矢量在带宽受限的船载监控视频中天然存在，可作为无需训练的额外证据源。",
+          "adaptations": [
+            "将4×4或自适应格点对准船体关键区域（甲板、舷侧、机舱），用相机运动补偿（中值减法）抑制船体摇晃导致的全局平移",
+            "对船载摄像头抖动与透视变化，需扩展全局平移补偿为单应或仿射补偿，再计算格点速度",
+            "将计数势接入已有的船载VLM或扩散解码器作为训练-free后处理，作用于选项字母或整数输出位置",
+            "对往返巡检等往复运动用半圆覆盖，对旋转机械用完整圆周缠绕，二者由同一统计统一处理",
+            "流式监控场景需补充因果前缀过滤和增量状态，避免使用未来码流参考帧"
+          ],
+          "research_hypotheses": [
+            "【推测】在船载监控视频中，以编解码运动构造的计数势能显著提升冻结VLM对周期性机械动作与巡检往返次数的计数准确率，且不增加前向计算。",
+            "【推测】用仿射/单应补偿替代中值平移补偿后，船体摇晃下的角向组织统计更稳定，周期活动计数GPA提升。",
+            "【推测】将时间打乱消融作为验证：若船载计数增益主要来自运动的时间组织而非方向分布，乱序运动应使增益消失。",
+            "【推测】受限带宽下采样帧更稀疏，编解码帧间运动作为计数证据的相对价值高于通用视频基准。"
+          ]
+        },
+        "open_questions": [
+          "如何将计数势扩展到身份与分组（残差、块类型）以区分“什么在重复”而非仅“重复几次”？",
+          "在真实流式船载场景中，如何设计带持久增量状态且严格因果的证据累积？",
+          "运动方向在多目标重叠场景下的混合如何处理，是否需要区域级势与目标跟踪结合？",
+          "相机自身运动与目标运动混淆时，全局补偿的残差是否会伪造周期证据？"
+        ]
+      },
+      "evidence": [
+        {
+          "quote": "We are the first to show that this motion provides direct evidence for the count: a candidate count is a testable motion hypothesis, and unwinding the cycles it implies measures how strongly the observed directions support it.",
+          "locator": "Abstract",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The difficulty lies between the frames.",
+          "locator": "Section 1 Introduction",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "An autoregressive model, by contrast, commits the first digit of a count before the remaining digits exist, so evidence about the complete number cannot reach that decision.",
+          "locator": "Section 1 Introduction",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "We instead parameterize each cell by its accumulated observed movement.",
+          "locator": "Section 3.1 Motion-progress representation",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "A positive count n n induces two residual phase sequences, ϕ c σ ​ ( n ) = 𝜽 c − σ ​ 2 ​ π ​ n ​ 𝐬 c , σ ∈ { − 1 , + 1 } .",
+          "locator": "Section 3.2 Equation 2",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "ℓ c ​ ( n ) = log ⁡ I ⁡ ( ϕ c + 1 ​ ( n ) ) + I ⁡ ( ϕ c − 1 ​ ( n ) ) 2 ​ I ​ ( 𝜽 c ) .",
+          "locator": "Section 3.2 Equation 4",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "This local update combines the model’s semantic preference with codec count evidence.",
+          "locator": "Section 3.3",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The count potential measures cycles of motion direction, while the question and the dVLM’s visual interpretation decide what is counted.",
+          "locator": "Section 4.5 Efficiency and extensions",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Inter-prediction vectors exist on supported coded blocks, while P/B pictures can also contain intra-coded blocks.",
+          "locator": "Appendix A.1",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "An interval without active components gives the neutral potential",
+          "locator": "Section 3.2",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Inference runs per query, with no persistent incremental streaming state.",
+          "locator": "Appendix A.2",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The two visual branches and supplementary image encoding are costs of the full Dream system and are retained in its matched ablation.",
+          "locator": "Appendix D.2",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "raising MotionBench accuracy from 23.0% to 57.5% on Dream-VL and from 23.2% to 55.2% on LaViDa",
+          "locator": "Section 1 Introduction",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "it lifts the GPA of Dream-VL from 0.0 to 66.1.",
+          "locator": "Section 1 Introduction",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "On Dream-VL, accuracy rises from 23.0% to 57.5% on MotionBench and from 31.5% to 43.2% on TOMATO, and SVCBench GPA rises from 26.4 to 29.1.",
+          "locator": "Section 4.2",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Permuting the codec vectors over time, while keeping their values, timestamps, and support, lowers GPA to 24.2, the level without count messages, and MoC from 68.9 to 58.8.",
+          "locator": "Section 4.4 Ablations",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Applying the same messages only once, at the last denoising step, when most answer positions are already committed, lowers GPA to 25.8.",
+          "locator": "Section 4.4 Ablations",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "Restricting the messages to single-token edits lowers GPA to 26.2 overall and from 66.1 to 16.7 on periodic activities",
+          "locator": "Section 4.4 Ablations",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        },
+        {
+          "quote": "The motion grid has C = 4 × 4 C=4\\times 4 cells, and the angular statistic uses the Jeffreys prior a 0 = 1 / 2 a_{0}=1/2 .",
+          "locator": "Section 4.1 Implementation",
+          "url": "https://arxiv.org/html/2611.34657",
+          "source_type": "arxiv_full_text"
+        }
+      ],
+      "review": {
+        "review_status": "approved",
+        "reviewed_at": "2026-11-27",
+        "method": "separate AI context; exact evidence validation",
+        "model": "deepseek-flash"
+      },
+      "display": {
+        "teaser": "首次把视频编解码器记录的运动矢量当作计数的直接证据：把每个候选计数视为可检验的缠绕假设，在冻结扩散VLM去噪过程中通过结构化计数消息重加权答案token概率。"
+      }
     }
   ],
   "issues": [
+    {
+      "issue_date": "2026-11-27",
+      "status": "published",
+      "paper_ids": [
+        "arxiv-2611.34545",
+        "arxiv-2611.34657"
+      ],
+      "daily_summary": {
+        "title": "多模态科研日报",
+        "trends": []
+      }
+    },
     {
       "issue_date": "2026-11-26",
       "status": "empty",
